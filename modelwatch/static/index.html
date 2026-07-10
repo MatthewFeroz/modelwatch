@@ -1,0 +1,858 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#090c11">
+  <title>ModelWatch — AI release intelligence</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #090c11;
+      --surface: #0f141b;
+      --surface-raised: #141a23;
+      --surface-soft: #111720;
+      --line: rgba(255, 255, 255, .075);
+      --line-strong: rgba(255, 255, 255, .12);
+      --text: #f1f5f9;
+      --text-soft: #c1cad6;
+      --muted: #7e8998;
+      --green: #7cf4c2;
+      --green-strong: #34d399;
+      --green-dim: rgba(52, 211, 153, .11);
+      --amber: #f7c873;
+      --amber-dim: rgba(247, 200, 115, .1);
+      --red: #fb8e91;
+      --red-dim: rgba(251, 142, 145, .1);
+      --blue: #8ab4ff;
+      --sidebar: 248px;
+      --radius: 18px;
+      font-family: Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-synthesis: none;
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      min-width: 320px;
+      background:
+        radial-gradient(circle at 88% -8%, rgba(60, 180, 135, .07), transparent 31rem),
+        var(--bg);
+      color: var(--text);
+      font-size: 14px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+    body::before {
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      content: "";
+      opacity: .16;
+      background-image: radial-gradient(rgba(255,255,255,.14) .45px, transparent .45px);
+      background-size: 5px 5px;
+      mask-image: linear-gradient(to bottom, black, transparent 70%);
+    }
+    button, input { font: inherit; }
+    button, a { -webkit-tap-highlight-color: transparent; }
+    a { color: inherit; text-decoration: none; }
+    button { color: inherit; }
+    svg { display: block; }
+
+    .app-shell { min-height: 100vh; }
+    .sidebar {
+      position: fixed;
+      inset: 0 auto 0 0;
+      z-index: 20;
+      display: flex;
+      width: var(--sidebar);
+      flex-direction: column;
+      padding: 24px 18px 20px;
+      border-right: 1px solid var(--line);
+      background: rgba(9, 12, 17, .82);
+      backdrop-filter: blur(24px);
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      padding: 0 8px 29px;
+    }
+    .brand-mark {
+      position: relative;
+      display: grid;
+      width: 34px;
+      height: 34px;
+      place-items: center;
+      overflow: hidden;
+      border: 1px solid rgba(124, 244, 194, .25);
+      border-radius: 10px;
+      background: #111c1a;
+      color: var(--green);
+      box-shadow: inset 0 0 20px rgba(52, 211, 153, .06);
+    }
+    .brand-mark::after {
+      position: absolute;
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 10px var(--green);
+      content: "";
+    }
+    .brand-name { font-size: 15px; font-weight: 720; letter-spacing: -.02em; }
+    .brand-name span { color: var(--green); }
+    .brand-sub { color: var(--muted); font-size: 10px; font-weight: 650; letter-spacing: .12em; text-transform: uppercase; }
+
+    .nav-label {
+      padding: 0 10px 9px;
+      color: #5f6977;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: .13em;
+      text-transform: uppercase;
+    }
+    .nav { display: grid; gap: 4px; }
+    .nav-link {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      min-height: 42px;
+      padding: 0 11px;
+      border: 1px solid transparent;
+      border-radius: 11px;
+      color: #8e99a8;
+      font-size: 13px;
+      font-weight: 590;
+      transition: color .18s ease, background .18s ease, border-color .18s ease;
+    }
+    .nav-link:hover { color: var(--text-soft); background: rgba(255,255,255,.025); }
+    .nav-link.active {
+      border-color: rgba(124,244,194,.09);
+      background: rgba(124,244,194,.055);
+      color: var(--text);
+    }
+    .nav-link.active svg { color: var(--green); }
+    .nav-link svg { width: 17px; height: 17px; color: #677382; }
+    .nav-spacer { height: 23px; }
+    .sidebar-foot { margin-top: auto; }
+    .coverage-card {
+      padding: 14px;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: rgba(255,255,255,.018);
+    }
+    .coverage-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .coverage-title { color: var(--text-soft); font-size: 11px; font-weight: 650; }
+    .coverage-value { color: var(--green); font-size: 11px; font-weight: 700; }
+    .progress { height: 4px; margin: 11px 0 9px; overflow: hidden; border-radius: 999px; background: rgba(255,255,255,.06); }
+    .progress-fill { width: 0; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #30c890, var(--green)); transition: width .5s ease; }
+    .coverage-meta { color: #687382; font-size: 10px; }
+    .version { padding: 16px 4px 0; color: #505a67; font-size: 10px; }
+
+    .content { min-height: 100vh; margin-left: var(--sidebar); }
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 15;
+      display: flex;
+      min-height: 72px;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+      padding: 0 clamp(24px, 4vw, 58px);
+      border-bottom: 1px solid var(--line);
+      background: rgba(9, 12, 17, .76);
+      backdrop-filter: blur(22px);
+    }
+    .mobile-brand { display: none; }
+    .page-eyebrow { color: #687382; font-size: 10px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+    .page-name { margin-top: 2px; color: var(--text-soft); font-size: 13px; font-weight: 620; }
+    .top-actions { display: flex; align-items: center; gap: 12px; }
+    .sync-meta { display: flex; align-items: center; gap: 7px; color: #74808f; font-size: 11px; }
+    .sync-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--green-strong); box-shadow: 0 0 8px rgba(52,211,153,.5); }
+    .sync-dot.loading { animation: pulse 1s ease-in-out infinite; }
+    .primary-button {
+      position: relative;
+      display: inline-flex;
+      min-height: 38px;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 0 14px;
+      border: 1px solid rgba(124, 244, 194, .24);
+      border-radius: 10px;
+      background: var(--green);
+      color: #07110d;
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 760;
+      box-shadow: 0 7px 24px rgba(52,211,153,.08);
+      transition: transform .15s ease, box-shadow .15s ease, background .15s ease;
+    }
+    .primary-button:hover { transform: translateY(-1px); background: #91f8ce; box-shadow: 0 10px 30px rgba(52,211,153,.13); }
+    .primary-button:active { transform: translateY(0); }
+    .primary-button:disabled { cursor: wait; opacity: .7; transform: none; }
+    .primary-button svg { width: 15px; height: 15px; }
+    .primary-button.is-loading svg { animation: spin .8s linear infinite; }
+
+    .main { width: min(1460px, 100%); margin: 0 auto; padding: 44px clamp(24px, 4vw, 58px) 72px; }
+    .hero {
+      position: relative;
+      display: grid;
+      min-height: 232px;
+      align-items: end;
+      overflow: hidden;
+      padding: clamp(28px, 4vw, 46px);
+      border: 1px solid var(--line);
+      border-radius: 24px;
+      background:
+        linear-gradient(115deg, rgba(18, 26, 33, .98) 0%, rgba(13, 19, 25, .93) 57%, rgba(10, 29, 24, .8) 100%);
+      box-shadow: 0 28px 80px rgba(0,0,0,.17);
+    }
+    .hero::before {
+      position: absolute;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(255,255,255,.027) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,.027) 1px, transparent 1px);
+      background-size: 44px 44px;
+      mask-image: linear-gradient(90deg, transparent 28%, black);
+      content: "";
+    }
+    .hero::after {
+      position: absolute;
+      top: -85px;
+      right: -25px;
+      width: 310px;
+      height: 310px;
+      border: 1px solid rgba(124,244,194,.1);
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(82, 217, 163, .12), transparent 62%);
+      box-shadow: 0 0 0 42px rgba(124,244,194,.018), 0 0 0 84px rgba(124,244,194,.012);
+      content: "";
+    }
+    .radar-line {
+      position: absolute;
+      top: 70px;
+      right: 85px;
+      z-index: 1;
+      width: 118px;
+      height: 1px;
+      transform: rotate(-34deg);
+      transform-origin: right;
+      background: linear-gradient(90deg, transparent, var(--green));
+      opacity: .55;
+    }
+    .hero-content { position: relative; z-index: 2; max-width: 740px; }
+    .hero-kicker {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      margin-bottom: 18px;
+      color: var(--green);
+      font-size: 10px;
+      font-weight: 750;
+      letter-spacing: .13em;
+      text-transform: uppercase;
+    }
+    .hero-kicker::before { width: 18px; height: 1px; background: currentColor; content: ""; }
+    .hero h1 {
+      max-width: 690px;
+      margin: 0;
+      font-size: clamp(32px, 4vw, 53px);
+      font-weight: 650;
+      letter-spacing: -.052em;
+      line-height: 1.02;
+    }
+    .hero h1 em { color: var(--green); font-style: normal; }
+    .hero-copy { max-width: 610px; margin: 18px 0 0; color: #8894a3; font-size: 14px; line-height: 1.65; }
+
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      margin-top: 14px;
+    }
+    .metric {
+      position: relative;
+      min-height: 132px;
+      overflow: hidden;
+      padding: 21px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: linear-gradient(145deg, rgba(20,26,35,.92), rgba(14,19,26,.92));
+      transition: border-color .18s ease, transform .18s ease;
+    }
+    .metric:hover { transform: translateY(-2px); border-color: var(--line-strong); }
+    .metric::after {
+      position: absolute;
+      right: -30px;
+      bottom: -42px;
+      width: 100px;
+      height: 100px;
+      border-radius: 50%;
+      background: var(--metric-glow, rgba(124,244,194,.035));
+      filter: blur(2px);
+      content: "";
+    }
+    .metric-top { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+    .metric-label { color: #7b8796; font-size: 11px; font-weight: 620; }
+    .metric-icon { display: grid; width: 30px; height: 30px; place-items: center; border-radius: 9px; background: rgba(255,255,255,.035); color: #8390a0; }
+    .metric-icon svg { width: 15px; height: 15px; }
+    .metric-value { margin-top: 17px; font-size: 29px; font-weight: 670; letter-spacing: -.045em; line-height: 1; }
+    .metric-note { display: flex; align-items: center; gap: 6px; margin-top: 10px; color: #626e7d; font-size: 10px; }
+    .metric-note .good { color: var(--green-strong); }
+
+    .workspace-grid { display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(300px, .74fr); gap: 14px; margin-top: 14px; }
+    .panel {
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: rgba(15,20,27,.86);
+      box-shadow: 0 22px 60px rgba(0,0,0,.09);
+    }
+    .panel-head {
+      display: flex;
+      min-height: 74px;
+      align-items: center;
+      justify-content: space-between;
+      gap: 18px;
+      padding: 16px 19px;
+      border-bottom: 1px solid var(--line);
+    }
+    .panel-title { margin: 0; font-size: 14px; font-weight: 660; letter-spacing: -.015em; }
+    .panel-subtitle { margin-top: 3px; color: #667281; font-size: 10px; }
+    .panel-tools { display: flex; align-items: center; gap: 8px; }
+    .search-wrap { position: relative; }
+    .search-wrap svg { position: absolute; top: 50%; left: 10px; width: 14px; height: 14px; transform: translateY(-50%); color: #66717f; pointer-events: none; }
+    .search {
+      width: 178px;
+      height: 35px;
+      padding: 0 11px 0 31px;
+      border: 1px solid var(--line);
+      outline: 0;
+      border-radius: 9px;
+      background: #0c1117;
+      color: var(--text-soft);
+      font-size: 11px;
+      transition: border-color .18s ease, box-shadow .18s ease;
+    }
+    .search::placeholder { color: #505b68; }
+    .search:focus { border-color: rgba(124,244,194,.32); box-shadow: 0 0 0 3px rgba(124,244,194,.05); }
+    .filters {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding: 12px 18px;
+      border-bottom: 1px solid var(--line);
+      scrollbar-width: none;
+    }
+    .filters::-webkit-scrollbar { display: none; }
+    .filter {
+      flex: 0 0 auto;
+      height: 29px;
+      padding: 0 10px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: transparent;
+      color: #707c8b;
+      cursor: pointer;
+      font-size: 10px;
+      font-weight: 650;
+      text-transform: capitalize;
+      transition: all .15s ease;
+    }
+    .filter:hover { color: var(--text-soft); border-color: var(--line-strong); }
+    .filter.active { border-color: rgba(124,244,194,.13); background: var(--green-dim); color: var(--green); }
+    .table-wrap { max-height: 650px; overflow: auto; scrollbar-color: #242c37 transparent; scrollbar-width: thin; }
+    table { width: 100%; border-collapse: collapse; }
+    th {
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      height: 38px;
+      padding: 0 17px;
+      color: #596574;
+      font-size: 9px;
+      font-weight: 720;
+      letter-spacing: .1em;
+      text-align: left;
+      text-transform: uppercase;
+      background: #0f141b;
+    }
+    td { height: 61px; padding: 9px 17px; border-top: 1px solid rgba(255,255,255,.048); color: #9eabba; font-size: 11px; }
+    tbody tr { transition: background .15s ease; }
+    tbody tr:hover { background: rgba(255,255,255,.017); }
+    .provider-cell { display: flex; align-items: center; gap: 10px; white-space: nowrap; }
+    .provider-mark {
+      display: grid;
+      width: 27px;
+      height: 27px;
+      flex: 0 0 auto;
+      place-items: center;
+      border: 1px solid color-mix(in srgb, var(--provider) 28%, transparent);
+      border-radius: 8px;
+      background: color-mix(in srgb, var(--provider) 9%, transparent);
+      color: var(--provider);
+      font-size: 9px;
+      font-weight: 760;
+      text-transform: uppercase;
+    }
+    .provider-name { color: #a9b4c1; font-weight: 610; text-transform: capitalize; }
+    .model-name { max-width: 310px; overflow: hidden; color: #d8dee7; font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace; font-size: 11px; font-weight: 560; text-overflow: ellipsis; white-space: nowrap; }
+    .stage {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 7px;
+      border-radius: 6px;
+      background: rgba(255,255,255,.035);
+      color: #8793a2;
+      font-size: 9px;
+      font-weight: 650;
+      text-transform: uppercase;
+    }
+    .stage::before { width: 4px; height: 4px; border-radius: 50%; background: currentColor; content: ""; }
+    .stage.ga, .stage.active { background: var(--green-dim); color: #65dbaa; }
+    .stage.preview, .stage.beta { background: rgba(138,180,255,.09); color: var(--blue); }
+    .stage.experimental { background: var(--amber-dim); color: var(--amber); }
+    .stage.retired, .stage.deprecated { background: var(--red-dim); color: var(--red); }
+    .date-cell { white-space: nowrap; color: #718090; }
+    .evidence { display: inline-flex; align-items: center; gap: 5px; color: #7e8b9a; }
+    .evidence svg { width: 12px; height: 12px; color: #566270; }
+
+    .network-panel { align-self: start; }
+    .network-summary { display: grid; grid-template-columns: 84px 1fr; gap: 17px; align-items: center; padding: 20px 19px; border-bottom: 1px solid var(--line); }
+    .health-ring { position: relative; display: grid; width: 78px; height: 78px; place-items: center; }
+    .health-ring svg { position: absolute; inset: 0; width: 78px; height: 78px; transform: rotate(-90deg); }
+    .health-ring circle { fill: none; stroke-width: 5; }
+    .health-ring .track { stroke: rgba(255,255,255,.055); }
+    .health-ring .value { stroke: var(--green); stroke-linecap: round; stroke-dasharray: 201; stroke-dashoffset: 201; transition: stroke-dashoffset .6s ease; }
+    .health-number { font-size: 17px; font-weight: 690; letter-spacing: -.04em; }
+    .health-copy strong { display: block; color: #bdc6d1; font-size: 11px; font-weight: 650; }
+    .health-copy span { display: block; max-width: 180px; margin-top: 5px; color: #626e7d; font-size: 10px; line-height: 1.5; }
+    .sources { max-height: 570px; overflow-y: auto; padding: 6px 9px; scrollbar-color: #242c37 transparent; scrollbar-width: thin; }
+    .source {
+      display: grid;
+      grid-template-columns: 32px minmax(0,1fr) auto;
+      gap: 10px;
+      align-items: center;
+      min-height: 57px;
+      padding: 8px 9px;
+      border-radius: 10px;
+      transition: background .15s ease;
+    }
+    .source:hover { background: rgba(255,255,255,.02); }
+    .source-icon { display: grid; width: 30px; height: 30px; place-items: center; border: 1px solid var(--line); border-radius: 9px; background: rgba(255,255,255,.018); color: #738091; }
+    .source-icon svg { width: 14px; height: 14px; }
+    .source-name { overflow: hidden; color: #aab5c2; font-size: 10px; font-weight: 620; text-overflow: ellipsis; white-space: nowrap; }
+    .source-meta { margin-top: 2px; color: #586371; font-size: 9px; text-transform: capitalize; }
+    .status-dot { width: 7px; height: 7px; border: 2px solid rgba(255,255,255,.06); border-radius: 50%; background: #687382; box-shadow: 0 0 0 3px rgba(255,255,255,.018); }
+    .status-dot.healthy { background: var(--green-strong); box-shadow: 0 0 0 3px var(--green-dim); }
+    .status-dot.failing { background: var(--red); box-shadow: 0 0 0 3px var(--red-dim); }
+    .status-dot.key { background: var(--amber); box-shadow: 0 0 0 3px var(--amber-dim); }
+
+    .empty-state { display: grid; min-height: 320px; place-items: center; padding: 40px 20px; text-align: center; }
+    .empty-icon { display: grid; width: 48px; height: 48px; margin: 0 auto 15px; place-items: center; border: 1px solid var(--line); border-radius: 14px; background: rgba(255,255,255,.02); color: #6d7988; }
+    .empty-icon svg { width: 20px; height: 20px; }
+    .empty-state h3 { margin: 0; color: #b9c2cd; font-size: 13px; }
+    .empty-state p { max-width: 330px; margin: 7px auto 0; color: #606b79; font-size: 10px; line-height: 1.55; }
+    .skeleton { position: relative; overflow: hidden; background: rgba(255,255,255,.04); }
+    .skeleton::after { position: absolute; inset: 0; transform: translateX(-100%); background: linear-gradient(90deg, transparent, rgba(255,255,255,.055), transparent); animation: shimmer 1.35s infinite; content: ""; }
+    .skeleton-row { height: 61px; border-top: 1px solid rgba(255,255,255,.04); }
+    .skeleton-line { width: 62%; height: 7px; margin: 27px 18px; border-radius: 4px; }
+
+    .error-banner {
+      display: none;
+      align-items: center;
+      gap: 9px;
+      margin-bottom: 14px;
+      padding: 11px 13px;
+      border: 1px solid rgba(251,142,145,.18);
+      border-radius: 11px;
+      background: var(--red-dim);
+      color: #f4a7a9;
+      font-size: 11px;
+    }
+    .error-banner.show { display: flex; }
+    .error-banner svg { width: 15px; height: 15px; flex: 0 0 auto; }
+    .toast {
+      position: fixed;
+      right: 22px;
+      bottom: 22px;
+      z-index: 50;
+      display: flex;
+      max-width: 360px;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 15px;
+      transform: translateY(18px);
+      border: 1px solid rgba(124,244,194,.17);
+      border-radius: 12px;
+      background: #15211e;
+      color: #bdebd7;
+      box-shadow: 0 18px 60px rgba(0,0,0,.35);
+      font-size: 11px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity .2s ease, transform .2s ease;
+    }
+    .toast.show { transform: translateY(0); opacity: 1; }
+    .toast svg { width: 16px; height: 16px; color: var(--green); }
+
+    :focus-visible { outline: 2px solid rgba(124,244,194,.55); outline-offset: 2px; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    @keyframes pulse { 50% { opacity: .3; box-shadow: 0 0 2px rgba(52,211,153,.2); } }
+    @keyframes shimmer { to { transform: translateX(100%); } }
+
+    @media (max-width: 1080px) {
+      .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .workspace-grid { grid-template-columns: 1fr; }
+      .sources { max-height: 390px; }
+    }
+    @media (max-width: 760px) {
+      :root { --sidebar: 0px; }
+      .sidebar { display: none; }
+      .content { margin-left: 0; }
+      .topbar { min-height: 64px; padding: 0 17px; }
+      .page-id { display: none; }
+      .mobile-brand { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; }
+      .mobile-brand .brand-mark { width: 29px; height: 29px; border-radius: 9px; }
+      .sync-meta { display: none; }
+      .main { padding: 22px 14px 48px; }
+      .hero { min-height: 260px; padding: 27px 22px; border-radius: 19px; }
+      .hero::after { top: -110px; right: -105px; }
+      .hero h1 { font-size: 36px; }
+      .hero-copy { font-size: 12px; }
+      .metrics { gap: 9px; margin-top: 9px; }
+      .metric { min-height: 116px; padding: 16px; border-radius: 15px; }
+      .metric-value { margin-top: 13px; font-size: 24px; }
+      .metric-note { margin-top: 8px; }
+      .workspace-grid { gap: 9px; margin-top: 9px; }
+      .panel { border-radius: 15px; }
+      .panel-head { min-height: auto; align-items: flex-start; flex-direction: column; padding: 15px; }
+      .panel-tools, .search-wrap, .search { width: 100%; }
+      .filters { padding-inline: 14px; }
+      th, td { padding-inline: 14px; }
+      .hide-mobile { display: none; }
+      .model-name { max-width: 190px; }
+      .network-summary { padding: 18px 16px; }
+      .toast { right: 14px; bottom: 14px; left: 14px; max-width: none; }
+    }
+    @media (max-width: 430px) {
+      .primary-button .button-label { display: none; }
+      .primary-button { width: 38px; padding: 0; }
+      .metrics { grid-template-columns: 1fr 1fr; }
+      .metric-label { max-width: 82px; }
+      .provider-name { display: none; }
+      .provider-cell { gap: 0; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" aria-label="Primary navigation">
+      <a class="brand" href="#overview" aria-label="ModelWatch home">
+        <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" width="17" height="17" fill="none"><circle cx="12" cy="12" r="8" stroke="currentColor" opacity=".35"/><circle cx="12" cy="12" r="4" stroke="currentColor" opacity=".6"/><path d="M12 12 18.5 6.5" stroke="currentColor" stroke-linecap="round"/></svg></span>
+        <span><span class="brand-name">Model<span>Watch</span></span><span class="brand-sub">Release intelligence</span></span>
+      </a>
+
+      <div class="nav-label">Workspace</div>
+      <nav class="nav">
+        <a class="nav-link active" href="#overview"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>Overview</a>
+        <a class="nav-link" href="#models"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 7.5 12 3l8 4.5-8 4.5-8-4.5Z"/><path d="m4 12 8 4.5 8-4.5M4 16.5 12 21l8-4.5"/></svg>Model registry</a>
+        <a class="nav-link" href="#sources"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06-2.83 2.83-.06-.06A1.7 1.7 0 0 0 15 19.4a1.7 1.7 0 0 0-1 .6 1.7 1.7 0 0 0-.4 1.1V21H9.6v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.88.34l-.06.06-2.83-2.83.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-.6-1 1.7 1.7 0 0 0-1.1-.4H3V9.6h.1A1.7 1.7 0 0 0 4.6 8.5a1.7 1.7 0 0 0-.34-1.88l-.06-.06 2.83-2.83.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-.6 1.7 1.7 0 0 0 .4-1.1V3h4v.1A1.7 1.7 0 0 0 15.5 4a1.7 1.7 0 0 0 1.88-.34l.06-.06 2.83 2.83-.06.06A1.7 1.7 0 0 0 19.4 8c.13.37.34.7.6 1 .3.3.7.5 1.1.6h.1v4h-.1a1.7 1.7 0 0 0-1.7 1.4Z"/></svg>Sources</a>
+      </nav>
+
+      <div class="nav-spacer"></div>
+      <div class="nav-label">Developer</div>
+      <nav class="nav">
+        <a class="nav-link" href="/docs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="m8 9-3 3 3 3M16 9l3 3-3 3M14 5l-4 14"/></svg>API explorer</a>
+      </nav>
+
+      <div class="sidebar-foot">
+        <div class="coverage-card">
+          <div class="coverage-head"><span class="coverage-title">Source coverage</span><span class="coverage-value" id="coverage-value">—</span></div>
+          <div class="progress"><div class="progress-fill" id="coverage-progress"></div></div>
+          <div class="coverage-meta" id="coverage-meta">Checking collector network…</div>
+        </div>
+        <div class="version">ModelWatch v0.1 · Local intelligence</div>
+      </div>
+    </aside>
+
+    <div class="content">
+      <header class="topbar">
+        <div class="mobile-brand"><span class="brand-mark" aria-hidden="true"></span>ModelWatch</div>
+        <div class="page-id"><div class="page-eyebrow">Intelligence console</div><div class="page-name">Release overview</div></div>
+        <div class="top-actions">
+          <div class="sync-meta"><span class="sync-dot" id="sync-dot"></span><span id="sync-label">Connecting…</span></div>
+          <button class="primary-button" id="collect" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 12a8 8 0 1 1-2.34-5.66L20 8.68"/><path d="M20 4v4.68h-4.68"/></svg>
+            <span class="button-label">Scan sources</span>
+          </button>
+        </div>
+      </header>
+
+      <main class="main" id="overview">
+        <div class="error-banner" id="error-banner" role="alert">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 17h.01"/></svg>
+          <span id="error-text">Unable to reach the ModelWatch API.</span>
+        </div>
+
+        <section class="hero" aria-labelledby="hero-title">
+          <div class="radar-line" aria-hidden="true"></div>
+          <div class="hero-content">
+            <div class="hero-kicker">Live model intelligence</div>
+            <h1 id="hero-title">The release radar for <em>frontier AI.</em></h1>
+            <p class="hero-copy">One continuously verified view of new models, lifecycle changes, and provider availability—grounded in authoritative sources.</p>
+          </div>
+        </section>
+
+        <section class="metrics" id="stats" aria-label="Release metrics">
+          <div class="metric"><div class="metric-top"><span class="metric-label">Models tracked</span></div><div class="metric-value">—</div></div>
+          <div class="metric"><div class="metric-top"><span class="metric-label">Providers</span></div><div class="metric-value">—</div></div>
+          <div class="metric"><div class="metric-top"><span class="metric-label">Healthy sources</span></div><div class="metric-value">—</div></div>
+          <div class="metric"><div class="metric-top"><span class="metric-label">Pending signals</span></div><div class="metric-value">—</div></div>
+        </section>
+
+        <section class="workspace-grid">
+          <article class="panel" id="models">
+            <header class="panel-head">
+              <div><h2 class="panel-title">Latest model releases</h2><div class="panel-subtitle" id="model-count">Loading registry…</div></div>
+              <div class="panel-tools">
+                <label class="search-wrap" aria-label="Search model registry">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"/><path d="m16 16 4 4"/></svg>
+                  <input class="search" id="model-search" type="search" placeholder="Search models…" autocomplete="off">
+                </label>
+              </div>
+            </header>
+            <div class="filters" id="provider-filters" aria-label="Filter models by provider"></div>
+            <div class="table-wrap" id="model-table-wrap">
+              <div aria-hidden="true"><div class="skeleton-row"><div class="skeleton skeleton-line"></div></div><div class="skeleton-row"><div class="skeleton skeleton-line"></div></div><div class="skeleton-row"><div class="skeleton skeleton-line"></div></div></div>
+            </div>
+          </article>
+
+          <aside class="panel network-panel" id="sources">
+            <header class="panel-head"><div><h2 class="panel-title">Collector network</h2><div class="panel-subtitle">Source health and connectivity</div></div></header>
+            <div class="network-summary">
+              <div class="health-ring" aria-label="Source health percentage">
+                <svg viewBox="0 0 78 78" aria-hidden="true"><circle class="track" cx="39" cy="39" r="32"/><circle class="value" id="health-ring" cx="39" cy="39" r="32"/></svg>
+                <span class="health-number" id="health-number">—</span>
+              </div>
+              <div class="health-copy"><strong id="health-title">Checking sources</strong><span id="health-description">Verifying provider connections and collector state.</span></div>
+            </div>
+            <div class="sources" id="source-list" aria-live="polite"></div>
+          </aside>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m5 12 4 4L19 6"/></svg>
+    <span id="toast-text">Source scan complete.</span>
+  </div>
+
+  <script>
+    const state = { health: null, models: [], sources: [], provider: 'all', query: '' };
+    const icons = {
+      cube: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Z"/><path d="m4.4 7.7 7.6 4.2 7.6-4.2M12 12v9"/></svg>',
+      grid: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>',
+      pulse: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 12h4l2.2-6 4.3 12 2.2-6H21"/></svg>',
+      bell: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4"/></svg>',
+      link: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M10 13a5 5 0 0 0 7.5.5l2-2a5 5 0 0 0-7-7l-1.1 1.1M14 11a5 5 0 0 0-7.5-.5l-2 2a5 5 0 0 0 7 7l1.1-1.1"/></svg>',
+      source: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 11v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></svg>',
+      empty: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="m12 12 5-5"/></svg>'
+    };
+    const providerColors = {
+      openai: '#a7f3d0', anthropic: '#e4a879', google: '#8ab4ff', mistral: '#ff9b7b', cohere: '#9da7ff',
+      meta: '#70a7ff', qwen: '#b896ff', deepseek: '#759cff', 'black-forest-labs': '#c4ed8b', 'stability-ai': '#e99df0', xai: '#d2d7de'
+    };
+
+    const esc = value => String(value ?? '').replace(/[&<>"']/g, character => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[character]));
+    const cleanStage = value => String(value || 'active').toLowerCase().replace(/[^a-z-]/g, '');
+    const initials = provider => provider.split(/[-_\s]/).map(part => part[0]).join('').slice(0, 2);
+    const titleCase = value => String(value).replace(/[-_]/g, ' ').replace(/\b\w/g, letter => letter.toUpperCase());
+    const relativeTime = value => {
+      if (!value) return 'Unknown';
+      const date = new Date(value);
+      if (Number.isNaN(date.getTime())) return 'Unknown';
+      const seconds = Math.round((date.getTime() - Date.now()) / 1000);
+      const units = [[31536000,'year'],[2592000,'month'],[86400,'day'],[3600,'hour'],[60,'minute']];
+      const formatter = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' });
+      for (const [size, unit] of units) if (Math.abs(seconds) >= size) return formatter.format(Math.round(seconds / size), unit);
+      return 'just now';
+    };
+    const exactTime = value => value ? new Date(value).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : 'Never';
+
+    async function fetchJson(url, options) {
+      const response = await fetch(url, options);
+      if (!response.ok) throw new Error(`${response.status} ${response.statusText}`);
+      return response.json();
+    }
+
+    function renderMetrics() {
+      const health = state.health || {};
+      const configured = state.sources.filter(source => source.configured).length;
+      const cards = [
+        { label: 'Models tracked', value: health.models ?? '—', note: 'Normalized release registry', icon: icons.cube },
+        { label: 'Providers covered', value: health.providers ?? '—', note: `${configured || '—'} sources configured`, icon: icons.grid },
+        { label: 'Healthy sources', value: health.sources ? `${health.healthy_sources}/${health.sources}` : '—', note: health.failed_sources ? `${health.failed_sources} require attention` : 'Collectors responding normally', icon: icons.pulse, good: !health.failed_sources },
+        { label: 'Pending signals', value: health.pending_events ?? '—', note: health.pending_events ? 'Ready for delivery' : 'Outbox is clear', icon: icons.bell, good: !health.pending_events }
+      ];
+      document.querySelector('#stats').innerHTML = cards.map(card => `
+        <article class="metric">
+          <div class="metric-top"><span class="metric-label">${esc(card.label)}</span><span class="metric-icon">${card.icon}</span></div>
+          <div class="metric-value">${esc(card.value)}</div>
+          <div class="metric-note"><span class="${card.good ? 'good' : ''}">${card.good ? '●' : '·'}</span>${esc(card.note)}</div>
+        </article>`).join('');
+    }
+
+    function renderFilters() {
+      const providers = [...new Set(state.models.map(model => model.provider))].sort();
+      if (state.provider !== 'all' && !providers.includes(state.provider)) state.provider = 'all';
+      document.querySelector('#provider-filters').innerHTML = ['all', ...providers].map(provider =>
+        `<button class="filter ${state.provider === provider ? 'active' : ''}" type="button" data-provider="${esc(provider)}">${provider === 'all' ? 'All providers' : esc(titleCase(provider))}</button>`
+      ).join('');
+    }
+
+    function renderModels() {
+      const query = state.query.trim().toLowerCase();
+      const matchedModels = state.models.filter(model =>
+        (state.provider === 'all' || model.provider === state.provider) &&
+        (!query || `${model.model_id} ${model.provider} ${model.stage || ''} ${model.lifecycle || ''}`.toLowerCase().includes(query))
+      );
+      const models = matchedModels.slice(0, 80);
+      document.querySelector('#model-count').textContent = matchedModels.length > models.length
+        ? `Showing ${models.length} of ${matchedModels.length} matches · ${state.models.length} tracked`
+        : `${matchedModels.length} of ${state.models.length} models shown`;
+      const wrap = document.querySelector('#model-table-wrap');
+      if (!models.length) {
+        const hasModels = state.models.length > 0;
+        wrap.innerHTML = `<div class="empty-state"><div><span class="empty-icon">${icons.empty}</span><h3>${hasModels ? 'No matching models' : 'No releases indexed yet'}</h3><p>${hasModels ? 'Try another provider or clear your search.' : 'Run the first source scan to establish a silent baseline and populate the registry.'}</p></div></div>`;
+        return;
+      }
+      wrap.innerHTML = `<table>
+        <thead><tr><th>Provider</th><th>Model identifier</th><th>Stage</th><th class="hide-mobile">Observed</th><th>Evidence</th></tr></thead>
+        <tbody>${models.map(model => {
+          const provider = model.provider || 'unknown';
+          const stage = cleanStage(model.stage || model.lifecycle);
+          const date = model.released_at || model.first_seen_at;
+          return `<tr>
+            <td><div class="provider-cell" style="--provider:${providerColors[provider] || '#91a0b2'}"><span class="provider-mark">${esc(initials(provider))}</span><span class="provider-name">${esc(titleCase(provider))}</span></div></td>
+            <td><div class="model-name" title="${esc(model.model_id)}">${esc(model.model_id)}</div></td>
+            <td><span class="stage ${stage}">${esc(model.stage || model.lifecycle || 'active')}</span></td>
+            <td class="date-cell hide-mobile" title="${esc(exactTime(date))}">${esc(relativeTime(date))}</td>
+            <td><span class="evidence">${icons.link}${esc(model.evidence_count)}</span></td>
+          </tr>`;
+        }).join('')}</tbody>
+      </table>`;
+    }
+
+    function sourceStatus(source) {
+      if (!source.configured) return { key: 'key', label: 'needs API key' };
+      if (source.consecutive_failures) return { key: 'failing', label: `${source.consecutive_failures} failure${source.consecutive_failures === 1 ? '' : 's'}` };
+      if (source.last_success_at) return { key: 'healthy', label: `checked ${relativeTime(source.last_success_at)}` };
+      return { key: '', label: 'awaiting first scan' };
+    }
+
+    function renderSources() {
+      const health = state.health || {};
+      const total = state.sources.length || Number(health.sources) || 0;
+      const healthy = Number(health.healthy_sources) || 0;
+      const configured = state.sources.filter(source => source.configured).length;
+      const percentage = total ? Math.round((healthy / total) * 100) : 0;
+      document.querySelector('#health-number').textContent = `${percentage}%`;
+      document.querySelector('#health-ring').style.strokeDashoffset = String(201 - (201 * percentage / 100));
+      document.querySelector('#health-title').textContent = health.failed_sources ? 'Network degraded' : healthy ? 'Network operational' : 'Baseline pending';
+      document.querySelector('#health-description').textContent = health.failed_sources
+        ? `${health.failed_sources} source${health.failed_sources === 1 ? '' : 's'} need attention.`
+        : `${healthy} healthy · ${configured} configured · ${total} registered`;
+      document.querySelector('#coverage-value').textContent = total ? `${healthy}/${total}` : '—';
+      document.querySelector('#coverage-progress').style.width = `${percentage}%`;
+      document.querySelector('#coverage-meta').textContent = total ? `${configured} sources ready to poll` : 'No sources registered';
+      document.querySelector('#source-list').innerHTML = state.sources.map(source => {
+        const status = sourceStatus(source);
+        return `<div class="source" title="${esc(source.last_error || source.url)}">
+          <span class="source-icon">${icons.source}</span>
+          <span><span class="source-name">${esc(source.name)}</span><span class="source-meta">${esc(status.label)}</span></span>
+          <span class="status-dot ${status.key}" aria-label="${esc(status.label)}"></span>
+        </div>`;
+      }).join('') || `<div class="empty-state"><div><span class="empty-icon">${icons.source}</span><h3>No sources found</h3><p>Collector definitions will appear here after the API is initialized.</p></div></div>`;
+    }
+
+    function setLoading(loading) {
+      const button = document.querySelector('#collect');
+      button.disabled = loading;
+      button.classList.toggle('is-loading', loading);
+      document.querySelector('#sync-dot').classList.toggle('loading', loading);
+      if (loading) document.querySelector('#sync-label').textContent = 'Syncing sources…';
+    }
+
+    function showError(message) {
+      document.querySelector('#error-text').textContent = message;
+      document.querySelector('#error-banner').classList.add('show');
+    }
+
+    function showToast(message) {
+      const toast = document.querySelector('#toast');
+      document.querySelector('#toast-text').textContent = message;
+      toast.classList.add('show');
+      clearTimeout(showToast.timer);
+      showToast.timer = setTimeout(() => toast.classList.remove('show'), 3500);
+    }
+
+    async function load({ silent = false } = {}) {
+      if (!silent) setLoading(true);
+      try {
+        const [health, models, sources] = await Promise.all([
+          fetchJson('/api/health'), fetchJson('/api/models?limit=250'), fetchJson('/api/sources')
+        ]);
+        state.health = health;
+        state.models = models;
+        state.sources = sources;
+        renderMetrics(); renderFilters(); renderModels(); renderSources();
+        document.querySelector('#error-banner').classList.remove('show');
+        document.querySelector('#sync-label').textContent = health.last_success_at ? `Updated ${relativeTime(health.last_success_at)}` : 'Ready for first scan';
+        document.querySelector('#sync-dot').style.background = health.status === 'degraded' ? 'var(--amber)' : 'var(--green-strong)';
+      } catch (error) {
+        showError(`Could not load release intelligence: ${error.message}`);
+        document.querySelector('#sync-label').textContent = 'Connection interrupted';
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    document.querySelector('#model-search').addEventListener('input', event => { state.query = event.target.value; renderModels(); });
+    document.querySelector('#provider-filters').addEventListener('click', event => {
+      const button = event.target.closest('[data-provider]');
+      if (!button) return;
+      state.provider = button.dataset.provider;
+      renderFilters(); renderModels();
+    });
+    document.querySelector('#collect').addEventListener('click', async () => {
+      setLoading(true);
+      try {
+        const results = await fetchJson('/api/collect', { method: 'POST' });
+        const successful = results.filter(result => ['success', 'not_modified'].includes(result.status)).length;
+        const discoveries = results.reduce((sum, result) => sum + (result.new_models || 0), 0);
+        await load({ silent: true });
+        showToast(`${successful} sources scanned · ${discoveries} new model${discoveries === 1 ? '' : 's'} found`);
+      } catch (error) {
+        showError(`Source scan failed: ${error.message}`);
+      } finally {
+        setLoading(false);
+      }
+    });
+
+    load();
+    setInterval(() => load({ silent: true }), 30000);
+  </script>
+</body>
+</html>
