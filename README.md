@@ -63,6 +63,20 @@ The Compose configuration persists SQLite under the `modelwatch-data` volume.
 Run only one application replica with SQLite. Before horizontal scaling, move
 the repository layer to PostgreSQL and use a distributed scheduler lease.
 
+### Vercel demo
+
+The repository includes a native `app.py` ASGI entrypoint for Vercel:
+
+```powershell
+vercel --prod
+```
+
+Vercel Functions provide ephemeral local storage, so this deployment runs with
+the background scheduler disabled and stores manual-scan data under `/tmp`.
+Use it as a hosted product demo. Durable monitoring should use the Docker
+deployment above or replace SQLite with a managed database and trigger scans
+through a secured Vercel Cron endpoint.
+
 ## Reliability contract
 
 No internet monitor can mathematically guarantee that it will see every model:
@@ -73,4 +87,3 @@ for intent and model-list APIs for actual availability. A successful HTTP
 response that yields zero recognizable models is treated as a collector
 failure, not as an empty update. See [coverage.md](docs/coverage.md) for the
 current matrix and remaining gaps.
-
