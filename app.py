@@ -1,8 +1,12 @@
 """Vercel ASGI entrypoint.
 
 Vercel Functions have ephemeral local storage, so the hosted demo uses /tmp and
-disables the in-process scheduler. Manual scans remain available from the UI.
-Use the Docker deployment with a persistent volume for durable collection.
+disables the in-process scheduler. On cold start the DB at /tmp is empty, so
+api.create_app() automatically seeds from the bundled seed.json — visitors
+always see a populated model registry without needing to scan.
+
+Use the Docker deployment with a persistent volume for durable, real-time
+collection. Manual scans remain available from the UI.
 """
 
 from __future__ import annotations
@@ -22,4 +26,3 @@ settings = Settings(
 )
 
 app = create_app(settings)
-

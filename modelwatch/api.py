@@ -13,6 +13,7 @@ from modelwatch.collectors.registry import all_sources
 from modelwatch.config import Settings
 from modelwatch.db import Database
 from modelwatch.ingest import IngestionService, PollScheduler
+from modelwatch.seed import seed_if_empty
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -20,6 +21,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     database = Database(settings.database_path)
     database.initialize()
     database.sync_sources(all_sources())
+    seed_result = seed_if_empty(database)
+    if seed_result["models"] > 0:
+        import logging
+
+        logging.getLogger("modelwatch").info("Seeded %s models from bundled data", seed_result["models"])
     ingestion = IngestionService(database, settings)
     scheduler = PollScheduler(ingestion)
 
@@ -57,11 +63,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def sources() -> list[dict[str, Any]]:
         specs = {source.id: source for source in all_sources()}
         rows = database.sources()
+        filtered = []
         for row in rows:
-            credential = specs[row["id"]].credential_env
-            row["configured"] = not credential or bool(os.getenv(credential, "").strip())
-            row["credential_env"] = credential
-        return rows
+            spec = specs.get(row["id"])
+            if spec is None:
+                # Skip synthetic rows like 'seed' that aren't real collectors
+                continue
+            row["configured"] = not spec.credential_env or bool(os.getenv(spec.credential_env, "").strip())
+            row["credential_env"] = spec.credential_env
+            filtered.append(row)
+        return filtered
 
     @app.get("/api/runs")
     def runs(limit: int = Query(100, ge=1, le=1000)) -> list[dict[str, Any]]:
