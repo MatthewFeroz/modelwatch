@@ -26,6 +26,9 @@ DATE_PATTERNS = (
     "%B %d %Y",
 )
 
+ENTRY_DAY = re.compile(r"^(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+(\d{1,2})\b(?!,?\s+\d{4})", re.I)
+MONTH_HEADING = re.compile(r"^(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*,?\s+(\d{4})$", re.I)
+
 
 def _date_from_context(texts: list[str], now: datetime) -> datetime | None:
     for text in texts:
@@ -87,6 +90,55 @@ def _context_for(code: Tag) -> tuple[str, str, list[str]]:
         local_dates.insert(0, date_anchor.get("href", "").lstrip("#")[:10])
     context = " | ".join([*headings, block_text])
     return context[:4000], block_text[:4000], [*local_dates, *headings]
+
+
+def _dated_entry(node: Tag) -> tuple[Tag, datetime] | None:
+    for ancestor in node.parents:
+        day = ENTRY_DAY.match(" ".join(ancestor.get_text(" ", strip=True).split()))
+        if not day:
+            continue
+        for heading in ancestor.find_all_previous(["h2", "h3", "h4"]):
+            month = MONTH_HEADING.match(" ".join(heading.get_text(" ", strip=True).split()))
+            if not month:
+                continue
+            if month.group(1).lower() == day.group(1).lower():
+                value = datetime.strptime(f"{day.group(1)} {day.group(2)} {month.group(2)}", "%b %d %Y")
+                return ancestor, value.replace(tzinfo=timezone.utc)
+            return None
+        return None
+    return None
+
+
+def _tagged_releases(soup: BeautifulSoup, source: SourceSpec, observed_at: datetime) -> list[Candidate]:
+    first: dict[str, Candidate] = {}
+    for label in soup.select('[class*="Badge"]'):
+        if label.get_text(strip=True).lower() != "feature" or not label.parent:
+            continue
+        dated = _dated_entry(label)
+        if not dated:
+            continue
+        entry, released_at = dated
+        context = " ".join(entry.get_text(" ", strip=True).split())[:4000]
+        for tag in label.parent.select('[class*="Badge"]'):
+            token = tag.get_text(strip=True)
+            model_id = normalize_model_id(token)
+            if not MODEL_PATTERNS[source.parser].fullmatch(model_id) or model_id.endswith("-latest"):
+                continue
+            if model_id in first and first[model_id].released_at <= released_at:
+                continue
+            first[model_id] = Candidate(
+                provider=source.provider,
+                model_id=model_id,
+                source_id=source.id,
+                source_url=source.url,
+                kind="release",
+                observed_at=observed_at,
+                released_at=released_at,
+                stage=_stage("", model_id),
+                excerpt=context,
+                raw={"token": token, "context": context},
+            )
+    return list(first.values())
 
 
 def _heading_date_map(soup: BeautifulSoup, now: datetime) -> dict[int, datetime]:
@@ -171,7 +223,8 @@ def parse_release_page(html: str, source: SourceSpec, observed_at: datetime | No
             lifecycle = "active"
         else:
             continue
-        released_at = _date_from_context(date_context, observed_at)
+        dated_entry = _dated_entry(code)
+        released_at = dated_entry[1] if dated_entry else _date_from_context(date_context, observed_at)
         if source.provider == "cohere":
             section = code.find_parent(id=re.compile(r"^S:\d+$"))
             if section:
@@ -204,6 +257,11 @@ def parse_release_page(html: str, source: SourceSpec, observed_at: datetime | No
                 raw={"token": raw_token, "context": context},
             )
         )
+    for candidate in _tagged_releases(soup, source, observed_at):
+        key = (candidate.model_id, candidate.kind, candidate.released_at.date().isoformat())
+        if key not in seen:
+            seen.add(key)
+            candidates.append(candidate)
     return candidates
 
 

@@ -31,3 +31,31 @@ def test_exact_entry_date_id_wins_over_yearless_navigation():
     [row] = parse_release_page(html, source, datetime(2026, 7, 9, tzinfo=timezone.utc))
     assert row.released_at == datetime(2025, 7, 30, tzinfo=timezone.utc)
 
+
+
+def test_openai_entry_tags_and_month_heading_set_model_and_year():
+    source = SourceSpec("test", "openai", "Test", "changelog", "https://example.test", "openai")
+
+    def entry(day: str, label: str, tag: str, body: str) -> str:
+        return f"""
+        <div><div><div class="_Badge_x">{day}</div></div><div>
+          <div><div class="_Badge_x"><span>{label}</span></div><div class="_Badge_x">{tag}</div></div>
+          <p>{body}</p>
+        </div></div>
+        """
+
+    html = f"""
+    <div><h3>October, 2026</h3>
+      {entry("Oct 26", "Feature", "gpt-new-terra", "<h4>Tools</h4>New tools for GPT-New Terra.")}
+      {entry("Oct 5", "Feature", "gpt-new-terra", "Released GPT-New Terra.")}
+      {entry("Oct 2", "Update", "gpt-untouched", "Updated the docs.")}
+    </div>
+    <div><h3>December, 2025</h3>
+      {entry("Dec 4", "Feature", "gpt-older", "Released <code>gpt-older</code>.")}
+    </div>
+    """
+    rows = parse_release_page(html, source, datetime(2026, 12, 24, tzinfo=timezone.utc))
+    assert {(row.model_id, row.kind, row.released_at.date().isoformat()) for row in rows} == {
+        ("gpt-new-terra", "release", "2026-10-05"),
+        ("gpt-older", "release", "2025-12-04"),
+    }
