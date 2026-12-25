@@ -6,6 +6,7 @@ from typing import Any
 import httpx
 
 from modelwatch.collectors.changelog import content_hash, parse_release_page
+from modelwatch.collectors.mistral import parse_mistral_release_notes
 from modelwatch.collectors.models_api import parse_models_payload
 from modelwatch.domain import CollectionResult, SourceSpec
 
@@ -56,7 +57,9 @@ class HttpCollector:
                 content_hash=body_hash,
                 not_modified=True,
             )
-        if source.kind == "changelog":
+        if source.parser == "mistral":
+            candidates = parse_mistral_release_notes(response.text, source)
+        elif source.kind == "changelog":
             candidates = parse_release_page(response.text, source)
         else:
             candidates = parse_models_payload(response.json(), source)
