@@ -8,7 +8,7 @@ SOURCES: tuple[SourceSpec, ...] = (
     SourceSpec("anthropic-changelog", "anthropic", "Claude Platform release notes", "changelog", "https://platform.claude.com/docs/en/release-notes/overview", "anthropic"),
     SourceSpec("google-changelog", "google", "Gemini API release notes", "changelog", "https://ai.google.dev/gemini-api/docs/changelog", "google"),
     SourceSpec("mistral-changelog", "mistral", "Mistral changelog", "changelog", "https://docs.mistral.ai/resources/changelogs", "mistral"),
-    SourceSpec("cohere-changelog", "cohere", "Cohere release notes", "changelog", "https://docs.cohere.com/changelog/", "cohere"),
+    SourceSpec("cohere-changelog", "cohere", "Cohere release notes", "changelog", "https://docs.cohere.com/changelog.rss", "cohere"),
     SourceSpec("meta-huggingface", "meta", "Meta Llama official Hugging Face org", "models_api", "https://huggingface.co/api/models?author=meta-llama&sort=createdAt&direction=-1&limit=100&full=true", "hf_api"),
     SourceSpec("qwen-huggingface", "qwen", "Qwen official Hugging Face org", "models_api", "https://huggingface.co/api/models?author=Qwen&sort=createdAt&direction=-1&limit=100&full=true", "hf_api"),
     SourceSpec("deepseek-huggingface", "deepseek", "DeepSeek official Hugging Face org", "models_api", "https://huggingface.co/api/models?author=deepseek-ai&sort=createdAt&direction=-1&limit=100&full=true", "hf_api"),
