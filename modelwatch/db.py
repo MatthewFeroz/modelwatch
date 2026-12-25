@@ -4,7 +4,7 @@ import json
 import sqlite3
 import threading
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Iterable, Iterator
 
@@ -113,6 +113,8 @@ CREATE INDEX IF NOT EXISTS idx_evidence_model ON evidence(model_id);
 CREATE INDEX IF NOT EXISTS idx_runs_started ON runs(started_at DESC);
 """
 
+CHANGELOG_BACKDATING = timedelta(days=7)
+
 
 def now_iso() -> str:
     return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
@@ -219,10 +221,14 @@ class Database:
         candidate_rows = list(candidates)
         candidate_rows.sort(key=lambda candidate: candidate.released_at or candidate.observed_at)
         with self.transaction() as conn:
-            source = conn.execute("SELECT baselined FROM sources WHERE id=?", (source_id,)).fetchone()
+            source = conn.execute("SELECT baselined, kind, last_success_at FROM sources WHERE id=?", (source_id,)).fetchone()
             if source is None:
                 raise KeyError(source_id)
             is_baselined = bool(source["baselined"])
+            history_cutoff = None
+            if source["kind"] == "changelog" and source["last_success_at"]:
+                last_success = datetime.fromisoformat(source["last_success_at"].replace("Z", "+00:00"))
+                history_cutoff = last_success - CHANGELOG_BACKDATING
 
             for candidate in candidate_rows:
                 counts["observed"] += 1
@@ -231,6 +237,8 @@ class Database:
                 provider = candidate.provider.lower()
                 model_name = candidate.normalized_id
                 observed = iso(candidate.observed_at) or now_iso()
+                is_history = bool(history_cutoff and candidate.released_at and candidate.released_at < history_cutoff)
+                alert_status = "pending" if is_baselined and not is_history else "suppressed"
 
                 if candidate.kind == "alias":
                     old = conn.execute(
@@ -254,7 +262,7 @@ class Database:
                             provider,
                             model_name,
                             observed,
-                            "pending",
+                            alert_status,
                             {"target_model_id": target, "source_id": source_id},
                         )
                     continue
@@ -283,7 +291,7 @@ class Database:
                     database_model_id = int(cursor.lastrowid)
                     counts["new_models"] += 1
                     event_type = "model_released" if candidate.kind in {"release", "inventory"} else "model_lifecycle_changed"
-                    status = "pending" if is_baselined and event_type == "model_released" else "suppressed"
+                    status = alert_status if event_type == "model_released" else "suppressed"
                     counts["new_events"] += self._insert_event(
                         conn,
                         f"first:{provider}:{model_name}",
@@ -298,6 +306,8 @@ class Database:
                     database_model_id = int(row["id"])
                     new_stage = candidate.stage or row["stage"]
                     new_lifecycle = candidate.lifecycle or row["lifecycle"]
+                    if is_history and candidate.kind == "release":
+                        new_lifecycle = row["lifecycle"]
                     conn.execute(
                         """UPDATE models SET display_name=COALESCE(?, display_name), lifecycle=?, stage=?,
                            released_at=COALESCE(released_at, ?), last_seen_at=? WHERE id=?""",
@@ -311,7 +321,7 @@ class Database:
                             provider,
                             model_name,
                             observed,
-                            "pending",
+                            alert_status,
                             {"from": row["stage"], "to": candidate.stage, "source_id": source_id},
                         )
                     if is_baselined and row["lifecycle"] != new_lifecycle:
@@ -322,7 +332,7 @@ class Database:
                             provider,
                             model_name,
                             observed,
-                            "pending",
+                            alert_status,
                             {"from": row["lifecycle"], "to": new_lifecycle, "source_id": source_id},
                         )
 
