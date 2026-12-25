@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import hashlib
 import re
+import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
 
 from bs4 import BeautifulSoup, Tag
 
@@ -14,7 +16,7 @@ MODEL_PATTERNS = {
     "anthropic": re.compile(r"^claude-[a-z0-9._:+-]+$", re.I),
     "google": re.compile(r"^(?:gemini|gemma|imagen|veo|lyria|embedding|text-embedding|aqa)[a-z0-9._:+-]*$", re.I),
     "mistral": re.compile(r"^(?:mistral|ministral|mixtral|pixtral|codestral|devstral|magistral|voxtral|leanstral|labs-|open-mistral|open-mixtral)[a-z0-9._:+-]*$", re.I),
-    "cohere": re.compile(r"^(?:command|embed|rerank|c4ai|aya|north|cohere)[a-z0-9._:+-]*$", re.I),
+    "cohere": re.compile(r"^(?:command|embed|rerank|parse|c4ai|aya|north|cohere)[a-z0-9._:+-]*$", re.I),
 }
 
 RELEASE_WORDS = re.compile(r"\b(releas(?:e|ed|ing)|launch(?:ed|ing)?|introduc(?:e|ed|ing)|now available|general availability|ga)\b", re.I)
@@ -171,6 +173,8 @@ def _alias_target(model_id: str, context: str) -> str | None:
 
 
 def parse_release_page(html: str, source: SourceSpec, observed_at: datetime | None = None) -> list[Candidate]:
+    if source.parser == "cohere":
+        return parse_cohere_feed(html, source, observed_at)
     observed_at = observed_at or utcnow()
     pattern = MODEL_PATTERNS[source.parser]
     soup = BeautifulSoup(html, "html.parser")
@@ -178,12 +182,6 @@ def parse_release_page(html: str, source: SourceSpec, observed_at: datetime | No
         unwanted.decompose()
 
     heading_dates = _heading_date_map(soup, observed_at)
-    cohere_dates: list[str] = []
-    if source.provider == "cohere":
-        for article in soup.find_all("article", id=re.compile(r"^\d{4}-\d{2}-\d{2}")):
-            value = article.get("id", "")[:10]
-            if value not in cohere_dates:
-                cohere_dates.append(value)
     candidates: list[Candidate] = []
     seen: set[tuple[str, str, str | None]] = set()
     for code in soup.find_all("code"):
@@ -225,12 +223,6 @@ def parse_release_page(html: str, source: SourceSpec, observed_at: datetime | No
             continue
         dated_entry = _dated_entry(code)
         released_at = dated_entry[1] if dated_entry else _date_from_context(date_context, observed_at)
-        if source.provider == "cohere":
-            section = code.find_parent(id=re.compile(r"^S:\d+$"))
-            if section:
-                index = int(section.get("id", "S:-1").split(":", 1)[1])
-                if 0 <= index < len(cohere_dates):
-                    released_at = _date_from_context([cohere_dates[index]], observed_at)
         if released_at is None:
             for heading in code.find_all_previous(["h2", "h3", "h4"], limit=4):
                 if id(heading) in heading_dates:
@@ -263,6 +255,52 @@ def parse_release_page(html: str, source: SourceSpec, observed_at: datetime | No
             seen.add(key)
             candidates.append(candidate)
     return candidates
+
+
+FEED_CONTENT = "{http://purl.org/rss/1.0/modules/content/}encoded"
+FEED_RELEASE = re.compile(r"\b(announc(?:e|ing)|releases|meet|is here)\b", re.I)
+FEED_RETIREMENT = re.compile(r"\b(deprecat|retire)", re.I)
+FEED_REPLACEMENTS = re.compile(r"\b(recommend|replacements)\b", re.I)
+
+
+def parse_cohere_feed(xml: str, source: SourceSpec, observed_at: datetime | None = None) -> list[Candidate]:
+    observed_at = observed_at or utcnow()
+    items = [(parsedate_to_datetime(item.findtext("pubDate")), item) for item in ET.fromstring(xml).iter("item")]
+    candidates: dict[tuple[str, str], Candidate] = {}
+    for published, item in sorted(items, key=lambda pair: pair[0]):
+        title = item.findtext("title", "").strip()
+        content = item.findtext(FEED_CONTENT, "")
+        if FEED_RETIREMENT.search(title):
+            kind = "lifecycle"
+            lifecycle = "deprecated" if "deprecat" in title.lower() else "retired"
+            content = FEED_REPLACEMENTS.split(content)[0]
+        elif FEED_RELEASE.search(f"{title} {item.findtext('description', '')}"):
+            kind, lifecycle = "release", "active"
+        else:
+            continue
+        soup = BeautifulSoup(content, "html.parser")
+        excerpt = " ".join(f"{title} {soup.get_text(' ', strip=True)}".split())[:4000]
+        for code in soup.find_all("code"):
+            token = code.get_text(strip=True)
+            model_id = normalize_model_id(token)
+            if not MODEL_PATTERNS["cohere"].fullmatch(model_id):
+                continue
+            candidates.setdefault(
+                (model_id, kind),
+                Candidate(
+                    provider=source.provider,
+                    model_id=model_id,
+                    source_id=source.id,
+                    source_url=item.findtext("link") or source.url,
+                    kind=kind,
+                    observed_at=observed_at,
+                    released_at=published.astimezone(timezone.utc),
+                    lifecycle=lifecycle,
+                    excerpt=excerpt,
+                    raw={"token": token, "title": title},
+                ),
+            )
+    return list(candidates.values())
 
 
 def content_hash(body: bytes) -> str:
