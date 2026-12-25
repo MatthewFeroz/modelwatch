@@ -6,7 +6,7 @@ from modelwatch.domain import SourceSpec
 SOURCES: tuple[SourceSpec, ...] = (
     SourceSpec("openai-changelog", "openai", "OpenAI API changelog", "changelog", "https://developers.openai.com/api/docs/changelog", "openai"),
     SourceSpec("anthropic-changelog", "anthropic", "Claude Platform release notes", "changelog", "https://platform.claude.com/docs/en/release-notes/overview", "anthropic"),
-    SourceSpec("google-changelog", "google", "Gemini API release notes", "changelog", "https://ai.google.dev/gemini-api/docs/changelog", "google"),
+    SourceSpec("google-changelog", "google", "Gemini API release notes", "changelog", "https://aistudio.google.com/docs/changelog.md", "google"),
     SourceSpec("mistral-changelog", "mistral", "Mistral changelog", "changelog", "https://docs.mistral.ai/resources/changelogs", "mistral"),
     SourceSpec("cohere-changelog", "cohere", "Cohere release notes", "changelog", "https://docs.cohere.com/changelog/", "cohere"),
     SourceSpec("meta-huggingface", "meta", "Meta Llama official Hugging Face org", "models_api", "https://huggingface.co/api/models?author=meta-llama&sort=createdAt&direction=-1&limit=100&full=true", "hf_api"),
