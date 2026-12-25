@@ -6,19 +6,20 @@ from datetime import datetime, timezone
 
 from bs4 import BeautifulSoup, Tag
 
+from modelwatch.collectors.markdown import markdown_to_html
 from modelwatch.domain import Candidate, SourceSpec, normalize_model_id, utcnow
 
 
 MODEL_PATTERNS = {
     "openai": re.compile(r"^(?:gpt|o\d|codex|dall-e|tts|whisper|text-embedding|text-moderation|omni-moderation|computer-use|sora|chatgpt-image|gpt-image)[a-z0-9._:+-]*$", re.I),
     "anthropic": re.compile(r"^claude-[a-z0-9._:+-]+$", re.I),
-    "google": re.compile(r"^(?:gemini|gemma|imagen|veo|lyria|embedding|text-embedding|aqa)[a-z0-9._:+-]*$", re.I),
+    "google": re.compile(r"^(?:gemini(?!-api$)|gemma|imagen|veo|lyria|embedding|text-embedding|aqa)[a-z0-9._:+-]*$", re.I),
     "mistral": re.compile(r"^(?:mistral|ministral|mixtral|pixtral|codestral|devstral|magistral|voxtral|leanstral|labs-|open-mistral|open-mixtral)[a-z0-9._:+-]*$", re.I),
     "cohere": re.compile(r"^(?:command|embed|rerank|c4ai|aya|north|cohere)[a-z0-9._:+-]*$", re.I),
 }
 
 RELEASE_WORDS = re.compile(r"\b(releas(?:e|ed|ing)|launch(?:ed|ing)?|introduc(?:e|ed|ing)|now available|general availability|ga)\b", re.I)
-LIFECYCLE_WORDS = re.compile(r"\b(deprecat(?:e|ed|ion)|retir(?:e|ed|ement)|shut(?:ting)? down|removed?|no longer available)\b", re.I)
+LIFECYCLE_WORDS = re.compile(r"\b(deprecat(?:e|ed|ion)|retir(?:e|ed|ement)|shut(?:ting)? down|removed|no longer available)\b", re.I)
 DATE_PATTERNS = (
     "%B %d, %Y",
     "%b %d, %Y",
@@ -27,6 +28,7 @@ DATE_PATTERNS = (
 )
 
 ENTRY_DAY = re.compile(r"^(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+(\d{1,2})\b(?!,?\s+\d{4})", re.I)
+REPLACEMENT_WORDS = re.compile(r"\b(recommend|instead|replac(?:ement|ed by)|migrate|upgrade|use|(?:re)?route[sd]? to|points? to|update your)\b", re.I)
 MONTH_HEADING = re.compile(r"^(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*,?\s+(\d{4})$", re.I)
 
 
@@ -173,7 +175,7 @@ def _alias_target(model_id: str, context: str) -> str | None:
 def parse_release_page(html: str, source: SourceSpec, observed_at: datetime | None = None) -> list[Candidate]:
     observed_at = observed_at or utcnow()
     pattern = MODEL_PATTERNS[source.parser]
-    soup = BeautifulSoup(html, "html.parser")
+    soup = BeautifulSoup(markdown_to_html(html) if source.url.endswith(".md") else html, "html.parser")
     for unwanted in soup(["script", "style", "svg", "nav", "footer"]):
         unwanted.decompose()
 
@@ -196,8 +198,9 @@ def parse_release_page(html: str, source: SourceSpec, observed_at: datetime | No
         context, block_text, date_context = _context_for(code)
         lifecycle_matches = list(LIFECYCLE_WORDS.finditer(block_text))
         release_matches = list(RELEASE_WORDS.finditer(block_text))
-        model_position = block_text.lower().find(model_id.lower())
-        recommendation = re.search(r"\b(recommend|instead|replacement|migrate|upgrade|use)\b", block_text, re.I)
+        mention = re.search(rf"(?<![\w.-]){re.escape(raw_token)}(?![\w-]|\.\w)", block_text, re.I)
+        model_position = mention.start() if mention else -1
+        recommendation = REPLACEMENT_WORDS.search(block_text)
         if recommendation and model_position > recommendation.start():
             lifecycle_matches = []
         preceding_lifecycle = max((match.start() for match in lifecycle_matches if match.start() <= model_position), default=-1)
@@ -211,7 +214,7 @@ def parse_release_page(html: str, source: SourceSpec, observed_at: datetime | No
         alias_target = _alias_target(model_id, block_text)
         if alias_target and not pattern.fullmatch(alias_target):
             alias_target = None
-        is_alias = model_id.endswith("-latest") or model_id.endswith(":latest") or alias_target is not None
+        is_alias = model_id.endswith("-latest") or model_id.endswith(":latest") or (alias_target is not None and not lifecycle_match)
         if is_alias:
             kind = "alias"
             lifecycle = "active"

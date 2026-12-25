@@ -59,3 +59,27 @@ def test_openai_entry_tags_and_month_heading_set_model_and_year():
         ("gpt-new-terra", "release", "2026-10-05"),
         ("gpt-older", "release", "2025-12-04"),
     }
+
+
+def test_google_markdown_entry_keeps_replacement_model_active():
+    source = SourceSpec("test", "google", "Test", "changelog", "https://example.test/changelog.md", "google")
+    markdown = """# Release notes
+## December 10, 2026 {#12-10-2026}
+
+*   **Omni 1 deprecation**: [`gemini-omni-1`](/docs/omni-1) is
+    [deprecated](/docs/deprecations). API requests to `gemini-omni-1` route to
+    [`gemini-omni-1-lite`](/docs/omni-1-lite) at new rates.
+
+## September 22, 2026 {#09-22-2026}
+
+*   **New speech models**: Released two models that let you add or remove voices:
+
+    *   **[Speech](/docs/speech) (`gemini-speech`)**: Flagship.
+    *   **[Speech Lite](/docs/lite) (`gemini-speech-lite`)**: Faster.
+"""
+    rows = parse_release_page(markdown, source, datetime(2026, 12, 24, tzinfo=timezone.utc))
+    assert {(row.model_id, row.kind, row.lifecycle, row.released_at.date().isoformat()) for row in rows} == {
+        ("gemini-omni-1", "lifecycle", "deprecated", "2026-12-10"),
+        ("gemini-speech", "release", "active", "2026-09-22"),
+        ("gemini-speech-lite", "release", "active", "2026-09-22"),
+    }
